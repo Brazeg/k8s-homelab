@@ -266,6 +266,20 @@ kubectl delete configmap app-cfg
 
 </details>
 
+> **💡 Modern variant: native sidecar containers** (stable since Kubernetes 1.33; beta and on by default since 1.29, so it works on both paths). Move `log-sidecar` from `containers` into `initContainers`, after `init-setup`, and give it `restartPolicy: Always`. Kubernetes then starts it before the main container, keeps it running for the Pod's whole life, and stops it *after* the main container. That fixes the two classic sidecar problems: a Job that never completes because its sidecar keeps running, and log lines lost when the sidecar stops first.
+> ```yaml
+>   initContainers:
+>   - name: init-setup
+>     # ...unchanged...
+>   - name: log-sidecar
+>     image: busybox:1.36
+>     restartPolicy: Always        # this one field turns an init container into a native sidecar
+>     command: ["/bin/sh", "-c", "tail -n+1 -F /var/log/nginx/access.log"]
+>     volumeMounts:
+>     - name: shared-logs
+>       mountPath: /var/log/nginx
+> ```
+
 ---
 
 ## Lab 2.5: Metrics Server, `kubectl top` & HorizontalPodAutoscaler (HPA)

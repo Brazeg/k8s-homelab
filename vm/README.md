@@ -231,6 +231,12 @@ sudo systemctl restart containerd
 sudo systemctl enable containerd
 ```
 
+> **Version note (December 2026):** Ubuntu 22.04's update channel now installs **containerd 2.2.x** (check with `containerd --version`). This guide was first written against containerd 1.7. What still works and what changed:
+> - The `sed` above still works: containerd 2.2's default config still contains `SystemdCgroup = false`.
+> - `kubeadm init` on v1.29 prints a warning that the runtime's sandbox image (`pause:3.10.1`) differs from the one kubeadm expects (`pause:3.9`). It's only a warning.
+> - containerd's own support table recommends 2.x for Kubernetes **1.31 and newer**, so v1.29 and v1.30 on containerd 2.2 is a combination containerd doesn't test. If a node misbehaves, keep that in mind.
+> - The reverse matters for upgrades: Kubernetes **1.36 and newer need containerd 2.0+**. Checking the runtime version is part of planning any upgrade past 1.35.
+
 ### 3.2 Install Kubernetes Components
 
 Install `kubelet`, `kubeadm`, and `kubectl` and pin (`hold`) their versions to prevent unintended automatic upgrades:
@@ -458,6 +464,13 @@ In both real-world production and the **CKA exam**, you never upgrade an empty c
 > **Optional, advanced: do this after [Lab 1.2](../01-cluster-architecture/README.md#lab-12-upgrading-a-kubeadm-cluster-v129--v130).** Lab 1.2 teaches the basic upgrade steps. This section repeats them on a cluster serving live traffic. Either one moves your cluster from `v1.29` to `v1.30`, so **revert to your `Clean-Cluster-State` snapshot afterwards** to keep a `v1.29` cluster for practicing again.
 >
 > **⚠️ Take a Snapshot First:** Before starting this stage, take a VMware snapshot of both `k8s-master` and `k8s-worker` so you can practice live upgrades repeatedly.
+
+> **Plan the upgrade before you run it.** A real upgrade starts with a checklist, not with `apt`:
+> - **Version skew:** one minor version at a time; the control plane first, kubelets never newer than the API server.
+> - **Add-ons:** is the CNI tested with the target version? This lab's Calico v3.27 is only tested against Kubernetes v1.27–v1.29, so going to v1.30/v1.31 leaves its tested range. In production you'd upgrade Calico to a release that supports both the old and the new version first.
+> - **Container runtime:** Kubernetes 1.36+ needs containerd 2.0+ (see the [Section 3.1 version note](#31-install-containerd)).
+> - **Removed APIs:** check the release notes for APIs your manifests still use.
+> - **Disruption:** `PodDisruptionBudgets` and where Pods can go while a node drains (that's the trap in 8.2).
 
 ### 8.1 Deploy a Live Application with `PodDisruptionBudget` & Uptime Monitor
 

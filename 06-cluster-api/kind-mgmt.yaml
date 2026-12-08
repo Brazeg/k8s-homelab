@@ -1,0 +1,16 @@
+# Module 06: the Cluster API management cluster.
+# Usage: kind create cluster --config 06-cluster-api/kind-mgmt.yaml
+#
+# This cluster only runs the Cluster API controllers. The workload clusters it creates run next
+# to it as Docker containers, so the Docker infrastructure provider (CAPD), which runs as a pod in
+# this node, needs the host's Docker socket.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: capi-mgmt
+nodes:
+- role: control-plane
+  # Same image as kind/kind-config.yaml (kind v0.33.0)
+  image: kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0
+  extraMounts:
+  - hostPath: /var/run/docker.sock
+    containerPath: /var/run/docker.sock
