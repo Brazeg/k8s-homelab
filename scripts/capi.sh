@@ -64,8 +64,10 @@ mgmt_up() {
   if [ -n "$(mk get providers.clusterctl.cluster.x-k8s.io -A -o name 2>/dev/null)" ]; then
     echo "ℹ️  Cluster API is already installed in '$MGMT'"
   else
+    # ClusterClass ("topology") is still behind a feature gate in v1.14. clusterctl reads this
+    # variable while it installs the providers, so it has to be set at init time.
     # Pin every provider: without versions, clusterctl installs whatever is newest today
-    clusterctl init --kubeconfig-context "$CTX" \
+    CLUSTER_TOPOLOGY=true clusterctl init --kubeconfig-context "$CTX" \
       --core "cluster-api:$CAPI_VERSION" \
       --bootstrap "kubeadm:$CAPI_VERSION" \
       --control-plane "kubeadm:$CAPI_VERSION" \
@@ -74,6 +76,11 @@ mgmt_up() {
   fi
   # clusterctl's inventory: one Provider object per installed provider
   mk get providers.clusterctl.cluster.x-k8s.io -A
+  if mk -n capi-system get deploy capi-controller-manager -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q 'ClusterTopology=false'; then
+    echo "❌ Cluster API was installed without CLUSTER_TOPOLOGY=true, so ClusterClass-based clusters will be rejected."
+    echo "   Start over: kind delete cluster --name $MGMT && scripts/capi.sh mgmt-up"
+    exit 1
+  fi
 }
 
 # ── Lab 6.2 ─────────────────────────────────────────────────────────────────────────────────────

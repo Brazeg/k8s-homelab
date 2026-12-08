@@ -109,7 +109,7 @@ flowchart LR
 
 ### Scenario
 > 1. Create a kind cluster named `capi-mgmt` from [`06-cluster-api/kind-mgmt.yaml`](./kind-mgmt.yaml).
-> 2. Install Cluster API v1.14.5: the core provider, the kubeadm bootstrap and control plane providers, and the Docker infrastructure provider. Pin every version.
+> 2. Install Cluster API v1.14.5 with ClusterClass support turned on: the core provider, the kubeadm bootstrap and control plane providers, and the Docker infrastructure provider. Pin every version.
 > 3. Find out what got installed, and where.
 
 <details>
@@ -120,7 +120,11 @@ flowchart LR
 kind create cluster --config 06-cluster-api/kind-mgmt.yaml
 kubectl config current-context        # kind-capi-mgmt
 
-# 2. Install the providers. Without the :versions, clusterctl installs whatever is newest today
+# 2. Turn on ClusterClass support. In v1.14 it's still behind the ClusterTopology feature gate
+#    (v1.15 turns it on by default). clusterctl reads this variable during init, so set it first
+export CLUSTER_TOPOLOGY=true
+
+# 3. Install the providers. Without the :versions, clusterctl installs whatever is newest today
 clusterctl init \
   --core cluster-api:v1.14.5 \
   --bootstrap kubeadm:v1.14.5 \
@@ -128,7 +132,7 @@ clusterctl init \
   --infrastructure docker:v1.14.5 \
   --wait-providers
 
-# 3. What got installed
+# 4. What got installed
 kubectl get providers.clusterctl.cluster.x-k8s.io -A   # clusterctl's inventory
 kubectl get pods -A                                    # cert-manager + one namespace per provider
 kubectl api-resources | grep cluster.x-k8s.io          # the new object types
@@ -396,6 +400,7 @@ Or all of it at once: `scripts/capi.sh down`.
 
 ## Troubleshooting
 
+- **`kubectl apply` of the cluster fails with `can be set only if the ClusterTopology feature flag is enabled`:** `clusterctl init` ran without `CLUSTER_TOPOLOGY=true`. The flag is only read at install time, so start Lab 6.1 again: `kind delete cluster --name capi-mgmt`, then `export CLUSTER_TOPOLOGY=true` before `clusterctl init`.
 - **The management cluster's node never gets Ready**, and the kubelet logs mention cgroup v1: Docker is on cgroup v1, and Kubernetes 1.35+ won't start there. See [kind/README.md, section 1](../kind/README.md#1-prerequisites-windows-11--wsl2).
 - **CAPD logs say `Too many open files`:** raise the inotify limits Cluster API's guide recommends. On Docker Desktop, set them inside its VM with a privileged container:
   ```bash
