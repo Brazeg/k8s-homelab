@@ -1,4 +1,4 @@
-# Shortcuts for the kind lab (Path B). Install Task from https://taskfile.dev, then run `task`
+# Shortcuts for the kind lab (Path B) and Module 06. Install Task from https://taskfile.dev, then run `task`
 # from the repo root in WSL to list everything. Each task is a thin wrapper around commands the
 # guides already teach, so open this file whenever you want to see exactly what a shortcut does.
 version: '3'
@@ -65,3 +65,34 @@ tasks:
     desc: "Self-test scenarios: break, verify must FAIL, fix, verify must PASS (task test or task test S=2)"
     cmds:
       - bash scripts/scenario.sh test {{.S | default "all"}}
+
+  # Module 06: Cluster API. Each task is one command of scripts/capi.sh (see 06-cluster-api/README.md)
+  capi:mgmt:
+    desc: "Module 06: management cluster + Cluster API providers (Lab 6.1)"
+    cmds:
+      - bash scripts/capi.sh mgmt-up
+
+  capi:cluster:
+    desc: "Module 06: workload cluster dev-1 with Calico (Lab 6.2)"
+    cmds:
+      - bash scripts/capi.sh cluster-up
+
+  capi:verify:
+    desc: "Module 06: grade a lab, e.g. task capi:verify -- scale 2"
+    cmds:
+      - bash scripts/capi.sh verify {{.CLI_ARGS}}
+
+  capi:status:
+    desc: "Module 06: clusterctl describe + machines + nodes"
+    cmds:
+      - bash scripts/capi.sh status
+
+  capi:down:
+    desc: "Module 06: delete dev-1 (the right way) and the management cluster"
+    cmds:
+      - bash scripts/capi.sh down
+
+  capi:test:
+    desc: "Module 06: self-test the whole module (~25 minutes)"
+    cmds:
+      - bash scripts/capi.sh test

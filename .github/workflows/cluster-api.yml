@@ -1,0 +1,66 @@
+# Proves Module 06 (Cluster API) still works end to end: management cluster, workload cluster,
+# scale up and down, upgrade, MachineHealthCheck remediation, clean deletion (scripts/capi.sh test).
+# The weekly run catches upstream drift (node images, provider releases, manifest URLs)
+# even in weeks when nothing in this repo changed.
+name: Cluster API Module
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 06-cluster-api/**
+      - scripts/capi.sh
+      - Taskfile.yml
+      - .github/workflows/cluster-api.yml
+  pull_request:
+    paths: *paths
+  schedule:
+    - cron: '0 7 * * 1'  # Mondays 07:00 UTC, an hour after the break-fix workflow
+  workflow_dispatch:
+
+env:
+  # Keep in sync with 06-cluster-api/README.md (Versions) and scripts/capi.sh
+  KIND_VERSION: v0.33.0
+  KUBECTL_VERSION: v1.35.8
+  CLUSTERCTL_VERSION: v1.14.5
+
+jobs:
+  cluster-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install kind, kubectl and clusterctl
+        # Download into $RUNNER_TEMP: the repo root already has a kind/ directory
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -Lo kind https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-amd64
+          sudo install -m 0755 kind /usr/local/bin/kind && rm kind
+          curl -LO https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl
+          sudo install -m 0755 kubectl /usr/local/bin/kubectl && rm kubectl
+          curl -Lo clusterctl https://github.com/kubernetes-sigs/cluster-api/releases/download/${CLUSTERCTL_VERSION}/clusterctl-linux-amd64
+          sudo install -m 0755 clusterctl /usr/local/bin/clusterctl && rm clusterctl
+
+      - name: Raise inotify limits (Cluster API troubleshooting guide)
+        run: |
+          sudo sysctl fs.inotify.max_user_watches=1048576
+          sudo sysctl fs.inotify.max_user_instances=8192
+
+      - name: Self-test Module 06
+        run: bash scripts/capi.sh test
+
+      - name: Dump state
+        if: failure()
+        run: |
+          kubectl --context kind-capi-mgmt get pods -A || true
+          kubectl --context kind-capi-mgmt logs -n capd-system deploy/capd-controller-manager --tail=200 || true
+          kubectl --context kind-capi-mgmt logs -n capi-system deploy/capi-controller-manager --tail=200 || true
+          kubectl --context kind-capi-mgmt logs -n capi-kubeadm-control-plane-system deploy/capi-kubeadm-control-plane-controller-manager --tail=200 || true
+          kind export logs ./kind-logs --name capi-mgmt || true
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: capi-kind-logs
+          path: kind-logs

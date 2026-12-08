@@ -31,7 +31,16 @@ The labs are written for a **bash** shell (heredocs, `chmod`, `.sh` scripts), so
    - *Settings → Resources → WSL integration → Ubuntu*
 
    Give Docker at least **4 CPUs / 6GB RAM** if you plan to run the monitoring stack.
-3. **Inside the WSL Ubuntu terminal**, install `kind` and `kubectl` (pinned versions that match `kind-config.yaml`):
+3. **Check that Docker uses cgroup v2** (in the WSL Ubuntu terminal):
+   ```bash
+   docker info --format '{{.CgroupVersion}}'   # must print 2
+   ```
+   Since Kubernetes 1.35, the kubelet refuses to start on cgroup v1 (`failCgroupV1` now defaults to `true`), so every kind node in this lab would fail. WSL 2.5.1 and newer use cgroup v2 by default. If you see `1`, run `wsl --update` in PowerShell and restart Docker Desktop. On an older WSL that you can't update, add this to `%UserProfile%\.wslconfig`, then run `wsl --shutdown`:
+   ```ini
+   [wsl2]
+   kernelCommandLine = cgroup_no_v1=all systemd.unified_cgroup_hierarchy=1
+   ```
+4. **Inside the WSL Ubuntu terminal**, install `kind` and `kubectl` (pinned versions that match `kind-config.yaml`):
    ```bash
    # kind v0.33.0
    curl -Lo ./kind https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-amd64
@@ -44,7 +53,7 @@ The labs are written for a **bash** shell (heredocs, `chmod`, `.sh` scripts), so
    docker version && kind version && kubectl version --client
    ```
    For Helm, use the same commands as [VM Lab Section 7.1](../vm/README.md#71-install-helm).
-4. **Optional:** install [Task](https://taskfile.dev) for the shortcuts in [`Taskfile.yml`](../Taskfile.yml):
+5. **Optional:** install [Task](https://taskfile.dev) for the shortcuts in [`Taskfile.yml`](../Taskfile.yml):
    ```bash
    sh -c "$(curl --location https://taskfile.dev/install.sh)" -- -d -b ~/.local/bin
    task   # lists every shortcut
@@ -128,6 +137,7 @@ Whenever a lab says the left column, do the right column:
 | **VM Lab §7** Monitoring | ✅ | Use `localhost` instead of `192.168.56.20` (troubleshooting note in section 5 below) |
 | **VM Lab §8** Live upgrade | ❌ | Path A only |
 | **Cheatsheet** | ✅ | Node commands (`crictl`, `journalctl`) work inside `docker exec` |
+| **Module 06** Cluster API | ✅ | kind only: the management cluster is a kind cluster and the workload clusters are containers. Stop this cluster first to free memory |
 
 ---
 
@@ -160,5 +170,7 @@ docker start k8s-control-plane k8s-worker
 ```
 
 > **Restart caveat:** Docker can give the nodes different IPs when they restart (for example after a reboot). If a node stays `NotReady` or `calico-node` crash-loops afterwards, run `kubectl delete pod -n calico-system -l k8s-app=calico-node`. If that doesn't fix it, recreate the cluster.
+
+**Next, beyond one cluster:** [Module 06](../06-cluster-api/README.md) turns kind into a Cluster API management cluster and builds whole clusters from Kubernetes objects.
 
 **Before exam day**, build [Path A](../vm/README.md#1-infrastructure-setup) at least once. It is the only way to practice what kind can't cover: OS prep (swap, kernel modules, `sysctl`), `kubeadm init/join`, `kubeadm upgrade` across versions (Lab 1.2 and Section 8), and a full `etcd` restore.
